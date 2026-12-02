@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IPv6 Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool: calm, exact, hands-on
+   IDEA an architect's measured drawing of the 128-bit address: a ruled strip you read like a plan
+   PICTURE the live address strip: 32 hex cells, network prefix in safety yellow, interface ID in concrete
+   COLOUR white / black / concrete planes; safety yellow only marks the network prefix and multicast; night #1a1a19
+   TYPE Hanken Grotesk for everything, JetBrains Mono for addresses
+   LAYOUT title + tabs across the top, the strip full width under the input, facts in columns; phone stacks and the strip wraps 4 groups per row */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f0f0ec);--mut:light-dark(#5b5b57,#a9a9a3);--con:light-dark(#d8d8d4,#3a3a37);--con2:light-dark(#f2f2f0,#232321);--y:#ffe600;--ok:light-dark(#0a7a3d,#4cd88a);--bad:light-dark(#c0261d,#ff6b5e);--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--zp:var(--y);--zp-t:#111;--zs:var(--ink);--zs-t:var(--bg);--zh:var(--con);--zh-t:var(--ink)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:72px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{border-bottom:2px solid var(--ink);padding-bottom:16px}
+header .wrap{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 32px}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+h2{font-size:clamp(26px,3.2vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h3{font-size:18px;line-height:1.3;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{color:var(--mut);margin-bottom:20px}
+.sub{color:var(--mut);margin:6px 0 0}
+nav{display:flex;flex-wrap:wrap;gap:2px}
+nav a{padding:0 14px;min-height:44px;display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:600;border:2px solid transparent}
+nav a:hover{border-color:var(--con)}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+.view{display:none}.view.on{display:block}
+code,.mono{font-family:var(--mono);font-size:.95em;overflow-wrap:anywhere}
+label,.lab{display:block;font-weight:600;margin:0 0 6px}
+.inrow{display:flex;gap:8px;flex-wrap:wrap}
+.inrow input{flex:1 1 260px}
+input.addr,input[type=number]{font:16px var(--mono);min-height:48px;padding:0 14px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);width:100%;border-radius:0}
+input[aria-invalid=true]{border-color:var(--bad)}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+.btn{min-height:48px;padding:0 20px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:600 16px "Hanken Grotesk",sans-serif;cursor:pointer;border-radius:0}
+.btn:hover{background:color-mix(in srgb,var(--ink) 85%,var(--bg))}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.ghost:hover{background:var(--con2)}
+.btn.small{min-height:44px;padding:0 14px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 6px var(--y)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{min-height:44px;padding:0 14px;border:1px solid var(--con);background:var(--con2);color:var(--ink);font:500 15px "Hanken Grotesk",sans-serif;cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.err{color:var(--bad);font-weight:600;min-height:1.55em;margin:4px 0}
+.strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin:14px 0 6px}
+.nibs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:2px solid var(--ink)}
+.nib{font:700 clamp(16px,2.3vw,30px)/1 var(--mono);text-align:center;padding:16px 0;border-right:1px solid color-mix(in srgb,var(--ink) 22%,transparent);transition:background .25s}
+.nib:last-child{border-right:0}
+.gl{font-size:13px;color:var(--mut);text-align:center;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:15px;margin:6px 0 4px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{display:inline-block;width:18px;height:18px;border:2px solid var(--ink);flex:none}
+.sw.zp{background:var(--zp)}.sw.zs{background:var(--zs)}.sw.zh{background:var(--zh)}
+.slider{margin:18px 0 8px;max-width:760px}
+.slider label b{font-family:var(--mono)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));column-gap:28px;border-top:2px solid var(--ink);margin:18px 0 0;padding:0}
+.fact{padding:12px 0;border-bottom:1px solid var(--con);margin:0}
+.fact dt{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.fact dd{margin:2px 0 0;font:600 16px/1.45 var(--mono);overflow-wrap:anywhere}
+.fact dd small{display:block;font:15px/1.45 "Hanken Grotesk",sans-serif;color:var(--mut);margin-top:2px}
+.cp{border:0;background:none;color:var(--mut);font:500 14px "Hanken Grotesk",sans-serif;cursor:pointer;min-height:32px;padding:0 4px;text-decoration:underline}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.bin{font:14px/1.8 var(--mono);overflow-wrap:anywhere;background:var(--con2);padding:12px 14px}
+.bin b{background:var(--y);color:#111;font-weight:500}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:clamp(20px,4vw,48px);align-items:start}
+.card{border:2px solid var(--ink);padding:clamp(18px,3vw,32px);background:var(--bg)}
+.qhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:15px;color:var(--mut);margin-bottom:14px}
+.qhead b{color:var(--ink)}
+.qp{font-size:clamp(20px,2.4vw,26px);line-height:1.3;font-weight:600;margin-bottom:18px;text-wrap:pretty}
+.qp code{background:var(--con2);padding:1px 6px;font-weight:700}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+.choice{background:var(--bg);color:var(--ink);text-align:left;font-weight:500;padding:10px 16px;line-height:1.3}
+.choice:hover{background:var(--con2)}
+.choice.right{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.choice.wrong{background:var(--bad);border-color:var(--bad);color:var(--bg)}
+.fb{margin-top:18px}
+.fb .verdict{font-size:20px;font-weight:800;margin:0 0 6px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.fb p{margin:6px 0}
+.side h3{margin-bottom:10px}
+.bars{display:grid;gap:10px;margin-bottom:16px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.bar .tr{height:12px;background:var(--con2);border:1px solid var(--con)}
+.bar .tr i{display:block;height:100%;background:var(--ink)}
+.bar span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mut)}
+.big{font:800 clamp(40px,7vw,72px)/1 "Hanken Grotesk",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.big sup{font-size:.45em}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));gap:18px 28px;border-left:6px solid var(--y);padding:4px 0 4px 18px}
+.kpis div>span{display:block;color:var(--mut);font-size:15px;margin-top:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px 40px;align-items:start}
+.stack-gap>*+*{margin-top:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mut);border-bottom:2px solid var(--ink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--con);padding:9px 10px 9px 0;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td code{font-size:14px}
+.tip{background:var(--con2);border-left:6px solid var(--ink);padding:12px 16px;margin:16px 0;max-width:none}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:16px 0 32px}
+.rule{background:var(--con2);padding:18px}
+.rule .ex{font:600 15px/1.6 var(--mono);margin-top:8px;overflow-wrap:anywhere}
+.rule .ex s{color:var(--mut)}
+.ruler{display:grid;gap:8px;margin:12px 0 32px}
+.rrow{display:grid;grid-template-columns:4.2em minmax(0,1fr) minmax(0,15em);gap:12px;align-items:center}
+.rrow b{font:700 18px var(--mono)}
+.rtrack{height:28px;background:var(--con);position:relative}
+.rtrack i{position:absolute;inset:0 auto 0 0;background:var(--y);border-right:2px solid var(--ink)}
+.rrow small{font-size:15px;color:var(--mut)}
+.steps{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:0;counter-reset:s}
+.steps>li{display:grid;grid-template-columns:3em minmax(0,1fr);gap:14px;padding:18px 0;border-top:1px solid var(--con);counter-increment:s}
+.steps>li::before{content:counter(s);font:800 28px/1 "Hanken Grotesk",sans-serif}
+.bytes{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.byte{font:700 clamp(16px,2vw,22px)/1 var(--mono);padding:12px 10px;border:2px solid var(--ink);min-width:2.6em;text-align:center}
+.byte.hl{background:var(--y);color:#111}
+.byte.gap{border:0;padding:12px 4px;min-width:0}
+.result{font:700 clamp(16px,2.2vw,22px)/1.4 var(--mono);overflow-wrap:anywhere}
+.ndp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:clamp(20px,3vw,40px);align-items:start}
+.fig{position:relative;min-height:360px;background:var(--con2);border:2px solid var(--ink)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.wire{stroke:var(--ink);stroke-width:2}
+.node rect{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+.node text{fill:var(--ink);font:600 14px "Hanken Grotesk",sans-serif}
+.node.act rect{fill:var(--y)}
+.node.act text{fill:#111}
+.node.tgt rect{stroke-width:5}
+.pk{stroke:#111;stroke-width:2}
+.pk.mc{fill:var(--y)}
+.pk.uc{fill:var(--ink);stroke:var(--bg)}
+.ring{fill:none;stroke:var(--ink);stroke-width:3}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pkt{border:2px solid var(--ink);padding:16px 18px;margin-top:4px}
+.pkt .pt{font-size:20px;font-weight:800;margin-bottom:8px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0 0 10px}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0;font:600 15px var(--mono);overflow-wrap:anywhere}
+.v4{border-top:1px solid var(--con);padding-top:8px;margin-bottom:0}
+.slist{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.slist button{width:100%;text-align:left;min-height:44px;border:1px solid var(--con);background:var(--bg);color:var(--ink);font:500 15px "Hanken Grotesk",sans-serif;padding:6px 12px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.slist button i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mut);width:1.6em}
+.slist button[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.slist button[aria-current] i{color:var(--bg)}
+.slist button.seen{border-color:var(--ink)}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #111;vertical-align:-2px}
+.dot.mc{background:var(--y)}.dot.uc{background:var(--ink);border-color:var(--ink)}
+.prog{height:8px;background:var(--con2);margin:8px 0 18px}
+.prog i{display:block;height:100%;background:var(--ink);transition:width .3s}
+.review{list-style:none;padding:0;margin:20px 0 0}
+.review li{border-top:1px solid var(--con);padding:14px 0}
+.review .qp{font-size:17px;margin-bottom:6px}
+.review p{margin:3px 0;font-size:15px}
+footer{border-top:2px solid var(--ink);color:var(--mut);font-size:15px}
+@media(max-width:900px){.two,.ndp{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.strip{grid-template-columns:repeat(4,minmax(0,1fr))}.rrow{grid-template-columns:3.6em minmax(0,1fr)}.rrow small{grid-column:2}}
+@media(max-width:600px){.hs{display:none}table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--con)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left;flex:none;max-width:45%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div>
+   <h1>IPv6 Trainer</h1>
+   <p class="sub">Retrain an IPv4 brain: read, split and use 128-bit addresses.</p>
+  </div>
+  <nav aria-label="Sections">
+   <a href="#explore">Explorer</a><a href="#learn">Learn</a><a href="#drill">Drill</a><a href="#subnets">Subnets</a><a href="#slaac">SLAAC lab</a><a href="#ndp">NDP sim</a><a href="#test">Test</a>
+  </nav>
+ </div>
+</header>
+
+<main>
+<section class="view band" id="explore"><div class="wrap">
+ <label for="ex-in">Type any IPv6 address (or an IPv4 one), with or without a /prefix</label>
+ <div class="inrow"><input id="ex-in" class="addr" spellcheck="false" autocomplete="off" autocapitalize="off"><button id="ex-rnd" class="btn ghost">Random</button></div>
+ <div class="chips" id="ex-pre"></div>
+ <div class="err" id="ex-err" aria-live="polite"></div>
+ <div class="strip" id="strip" aria-label="The address as 8 groups of 4 hex digits"></div>
+ <div class="legend" id="ex-leg"></div>
+ <div class="slider"><label for="ex-p">Prefix length <b id="ex-pv">/64</b>: drag it and watch the network / host split move</label><input type="range" id="ex-p" min="0" max="128" step="1" value="64"></div>
+ <dl class="facts" id="ex-facts"></dl>
+ <details><summary>Show all 128 bits</summary><div class="bin" id="ex-bin"></div></details>
+</div></section>
+
+<section class="view band" id="learn"><div class="wrap">
+ <h2>Translate your IPv4 instincts</h2>
+ <p class="lede">Almost everything you know still applies. These are the things that change.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Idea</th><th>IPv4</th><th>IPv6</th><th>Remember</th></tr></thead>
+  <tbody id="map-t"></tbody>
+ </table></div>
+
+ <h2 style="margin-top:40px">Read any address with four rules</h2>
+ <div class="rules">
+  <div class="rule"><h3>1. Eight groups of 16 bits</h3><p>Hex, separated by colons. One hex digit is 4 bits (a nibble), so each group is 4 digits.</p><div class="ex">2001:0db8:0000:0000:0000:ff00:0042:8329</div></div>
+  <div class="rule"><h3>2. Drop leading zeros</h3><p>Inside each group only. Never drop trailing zeros.</p><div class="ex">0db8 → db8 · 0042 → 42 · 0000 → 0</div></div>
+  <div class="rule"><h3>3. Use :: once</h3><p>Replace the longest run of zero groups (two or more) with ::. Two :: would be ambiguous.</p><div class="ex">2001:db8:0:0:0:ff00:42:8329<br>→ 2001:db8::ff00:42:8329</div></div>
+  <div class="rule"><h3>4. Split at /64</h3><p>On a LAN, the first 4 groups are the network and the last 4 are the host (interface ID).</p><div class="ex">2001:db8:a:1 | ::ff00:42:8329</div></div>
+ </div>
+
+ <h2>Prefix sizes you'll actually meet</h2>
+ <p class="lede">Stick to multiples of 4 so every split lands on a hex digit.</p>
+ <div class="ruler" id="ruler"></div>
+
+ <h2>Try it on your own PC</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>What</th><th>Windows</th><th>Mac / Linux</th><th>IPv4 habit it replaces</th></tr></thead>
+  <tbody>
+   <tr><td>See your addresses</td><td><code>ipconfig /all</code></td><td><code>ip -6 addr</code> / <code>ifconfig</code></td><td><code>ipconfig</code></td></tr>
+   <tr><td>Neighbor (MAC) cache</td><td><code>netsh interface ipv6 show neighbors</code></td><td><code>ip -6 neigh</code></td><td><code>arp -a</code></td></tr>
+   <tr><td>Routing table</td><td><code>route print -6</code></td><td><code>ip -6 route</code></td><td><code>route print -4</code></td></tr>
+   <tr><td>Ping over IPv6</td><td><code>ping -6 google.com</code></td><td><code>ping6 google.com</code></td><td><code>ping -4</code></td></tr>
+   <tr><td>Trace route</td><td><code>tracert -6 google.com</code></td><td><code>traceroute6 google.com</code></td><td><code>tracert</code></td></tr>
+   <tr><td>DNS lookup</td><td><code>nslookup -type=AAAA google.com</code></td><td><code>dig AAAA google.com</code></td><td>A record</td></tr>
+  </tbody>
+ </table></div>
+ <p class="tip">Windows shows several IPv6 addresses per adapter. That's normal: a link-local (fe80::…%12), a stable global, and a <i>temporary</i> one that changes daily for privacy. The <code>%12</code> is the zone: which interface the link-local belongs to.</p>
+</div></section>
+
+<section class="view band" id="drill"><div class="wrap two">
+ <div>
+  <h2>Drill</h2>
+  <p class="lede">Short reps with instant feedback. Pick one skill or mix them. Enter checks, Enter again for the next one.</p>
+  <div class="chips" id="dr-cats" role="group" aria-label="Skill"></div>
+  <div class="card" id="dr-card"></div>
+ </div>
+ <aside>
+  <h3>Your accuracy</h3>
+  <div class="bars" id="dr-stats"></div>
+  <button id="dr-reset" class="btn ghost small">Reset progress</button>
+ </aside>
+</div></section>
+
+<section class="view band" id="subnets"><div class="wrap">
+ <h2>Subnet planner</h2>
+ <p class="lede">Split a prefix and see exactly which hex digits become your subnet number.</p>
+ <div class="grid2">
+  <div class="stack-gap">
+   <div><label for="sn-in">Prefix you were given</label><input id="sn-in" class="addr" spellcheck="false" autocomplete="off" autocapitalize="off"></div>
+   <div class="chips" id="sn-pre" style="margin:8px 0 0"></div>
+   <div class="err" id="sn-err" aria-live="polite"></div>
+   <div><label for="sn-len">Split into <b id="sn-lv" class="mono">/64</b> subnets</label><input type="range" id="sn-len" min="1" max="128" value="64"></div>
+   <div><label for="sn-n">Jump to subnet number</label><input id="sn-n" type="number" min="0" value="42"></div>
+  </div>
+  <div class="kpis" id="sn-kpi"></div>
+ </div>
+ <div class="strip" id="sn-strip"></div>
+ <div class="legend"><span><i class="sw zp"></i>Your prefix (fixed)</span><span><i class="sw zs"></i>Subnet bits (you choose)</span><span><i class="sw zh"></i>Host bits</span></div>
+ <p class="tip" id="sn-tip"></p>
+ <div class="scroll"><table>
+  <thead><tr><th class="n">#</th><th>Subnet</th><th class="hs">First address</th><th>Last address</th></tr></thead>
+  <tbody id="sn-tb"></tbody>
+ </table></div>
+</div></section>
+
+<section class="view band" id="slaac"><div class="wrap">
+ <h2>SLAAC lab: how a host builds its own address</h2>
+ <p class="lede">No DHCP server. The router announces a /64, the host fills in the other 64 bits itself. Classic method: EUI-64 from the MAC.</p>
+ <div class="grid2">
+  <div><label for="sl-mac">MAC address</label><div class="inrow"><input id="sl-mac" class="addr" spellcheck="false" autocomplete="off"><button class="btn ghost" id="sl-rnd">Random</button></div></div>
+  <div><label for="sl-pfx">Prefix from the router's advertisement</label><input id="sl-pfx" class="addr" spellcheck="false" autocomplete="off"></div>
+ </div>
+ <div class="err" id="sl-err" aria-live="polite"></div>
+ <ol class="steps" id="sl-steps"></ol>
+</div></section>
+
+<section class="view band" id="ndp"><div class="wrap">
+ <h2>NDP simulator: a host joins the network</h2>
+ <p class="lede">Step through every packet from plug-in to first ping. IPv6 replaces ARP, DHCP and broadcast with ICMPv6 messages.</p>
+ <div class="ndp">
+  <div>
+   <div class="fig"><svg id="ndp-svg" role="img" aria-label="Router, switch and two hosts with packets moving between them"></svg></div>
+   <div class="legend" style="margin-top:8px"><span><i class="dot mc"></i>Multicast</span><span><i class="dot uc"></i>Unicast</span><span><i class="sw" style="background:var(--y)"></i>Sender</span></div>
+   <div class="ctl"><button class="btn ghost" id="nd-prev">Back</button><button class="btn" id="nd-next">Next packet</button><button class="btn ghost" id="nd-again">Replay</button><button class="btn ghost" id="nd-reset">Start over</button></div>
+   <div id="nd-detail"></div>
+  </div>
+  <aside>
+   <h3>Steps</h3>
+   <ol class="slist" id="nd-list"></ol>
+   <h3 style="margin-top:20px">Addresses so far</h3>
+   <div class="scroll"><table><tbody id="nd-addr"></tbody></table></div>
+  </aside>
+ </div>
+</div></section>
+
+<section class="view band" id="test"><div class="wrap" id="ts"></div></section>
+</main>
+
+<footer class="band"><div class="wrap">Examples use 2001:db8::/32, the range reserved for documentation. Progress is kept in this browser only.</div></footer>
+
+<script>
+{
+/*LIB*/
+const MAX=(1n<<128n)-1n;
+const R=n=>Math.floor(Math.random()*n);
+const pick=a=>a[R(a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function parseV4(s){const p=s.split('.');if(p.length!==4)return null;let v=0n;for(const x of p){if(!/^\d{1,3}$/.test(x)||+x>255)return null;v=(v<<8n)|BigInt(+x)}return v}
+const v4str=x=>[24n,16n,8n,0n].map(s=>Number((x>>s)&255n)).join('.');
+function parse6(input){
+ let s=String(input).trim().toLowerCase(),prefix=null;
+ const m=s.match(/^(.*)\/(\d{1,3})$/);
+ if(m){s=m[1];prefix=+m[2];if(prefix>128)throw Error('Prefix length must be 0 to 128')}
+ s=s.replace(/%.*$/,'').replace(/^\[|\]$/g,'');
+ if(!s)throw Error('Type an address');
+ if(/[^0-9a-f:.]/.test(s))throw Error(`"${s.match(/[^0-9a-f:.]/)[0]}" isn't allowed: only 0-9, a-f and colons`);
+ if(s.includes(':::'))throw Error('":::" is never valid');
+ if((s.match(/::/g)||[]).length>1)throw Error('"::" can appear only once, or the address would be ambiguous');
+ let tail=null;const lc=s.lastIndexOf(':');
+ if(s.slice(lc+1).includes('.')){tail=parseV4(s.slice(lc+1));if(tail==null)throw Error('The embedded IPv4 part is not valid');s=s.slice(0,lc+1)+'0:0';if(s.startsWith(':0:0'))throw Error('Not valid')}
+ const dbl=s.includes('::');
+ const [head,rest]=dbl?s.split('::'):[s,''];
+ const h=head?head.split(':'):[],t=rest?rest.split(':'):[];
+ if(!dbl&&h.length!==8)throw Error(`Found ${h.length} groups. Without "::" you need exactly 8`);
+ if(dbl&&h.length+t.length>7)throw Error('Too many groups: with "::" there can be at most 7 written');
+ const g=dbl?[...h,...Array(8-h.length-t.length).fill('0'),...t]:h;
+ let v=0n;
+ for(const x of g){if(!/^[0-9a-f]{1,4}$/.test(x))throw Error(x===''?'Empty group: a single ":" at the start or end, or "::" misplaced':`"${x}" is not a group: 1 to 4 hex digits`);v=(v<<16n)|BigInt('0x'+x)}
+ if(tail!=null)v=(v&~0xffffffffn)|tail;
+ return{value:v,prefix};
+}
+function parseAny(input){
+ const s=String(input).trim();const m=s.match(/^(\d+\.\d+\.\d+\.\d+)(?:\/(\d{1,2}))?$/);
+ if(m){const v=parseV4(m[1]);if(v==null)throw Error('That IPv4 address is not valid');const p=m[2]!=null?+m[2]:null;if(p>32)throw Error('IPv4 prefixes stop at /32');return{value:(0xffffn<<32n)|v,prefix:p==null?null:96+p,v4:m[1]}}
+ return parse6(s);
+}
+const groupsOf=v=>Array.from({length:8},(_,i)=>Number((v>>BigInt(112-16*i))&0xffffn));
+const fromGroups=g=>g.reduce((v,x)=>(v<<16n)|BigInt(x),0n);
+const full=v=>groupsOf(v).map(g=>g.toString(16).padStart(4,'0')).join(':');
+function compress(v){
+ if(v>>32n===0xffffn)return'::ffff:'+v4str(v&0xffffffffn);
+ const g=groupsOf(v);let bs=-1,bl=0;
+ for(let i=0;i<8;){if(g[i]===0){let j=i;while(j<8&&g[j]===0)j++;if(j-i>bl&&j-i>=2){bs=i;bl=j-i}i=j}else i++}
+ const h=g.map(x=>x.toString(16));
+ return bs<0?h.join(':'):h.slice(0,bs).join(':')+'::'+h.slice(bs+bl).join(':');
+}
+const mask=p=>p<=0?0n:(MAX>>BigInt(128-p))<<BigInt(128-p);
+const P6=s=>parse6(s).value;
+const TYPES=[
+ ['::',128,'Unspecified','"No address yet". Used as the source during duplicate address detection.','0.0.0.0','All zeros'],
+ ['::1',128,'Loopback','This host talking to itself.','127.0.0.1','Zeros then 1'],
+ ['::ffff:0:0',96,'IPv4-mapped','An IPv4 address carried inside IPv6, used by dual-stack software.','the IPv4 address itself','::ffff: then an IPv4 address'],
+ ['64:ff9b::',96,'NAT64','Well-known prefix for reaching IPv4-only servers through NAT64.','—','Starts 64:ff9b'],
+ ['2001:db8::',32,'Documentation','Reserved for examples and documentation. Never routed.','192.0.2.0/24','Starts 2001:db8'],
+ ['2001::',32,'Teredo','Old tunnel that carries IPv6 inside IPv4 UDP.','—','Starts 2001:0:'],
+ ['2002::',16,'6to4','Old tunnelling scheme that embeds an IPv4 address.','—','Starts 2002'],
+ ['fe80::',10,'Link-local','Every IPv6 interface has one. Never leaves the local network segment.','169.254.0.0/16','Starts fe80'],
+ ['fc00::',7,'Unique local (ULA)','Private addressing, like RFC 1918. In practice always fd00::/8.','10.0.0.0/8, 192.168.0.0/16','Starts fc or fd'],
+ ['ff00::',8,'Multicast','One-to-many. IPv6 has no broadcast; multicast does that job.','224.0.0.0/4 and broadcast','Starts ff'],
+ ['2000::',3,'Global unicast','Public and routable on the internet. Today everything from 2000:: to 3fff::.','public IPv4','Starts with 2 or 3'],
+].map(([b,l,name,note,v4,clue])=>({base:P6(b),len:l,name,note,v4,clue,pfx:b+'/'+l}));
+function classify(v){for(const t of TYPES)if((v&mask(t.len))===t.base)return t;return{name:'Reserved',note:'Not assigned for general use.',v4:'—',clue:'',pfx:''}}
+const MCSCOPE={1:'interface-local',2:'link-local',4:'admin-local',5:'site-local',8:'organization-local',14:'global'};
+const MCWELL={'ff02::1':'all nodes on the link','ff02::2':'all routers on the link','ff02::1:2':'DHCPv6 servers and relays','ff02::fb':'mDNS','ff02::16':'MLDv2 reports','ff05::1:3':'DHCPv6 servers (site)'};
+function mcInfo(v){const sc=Number((v>>112n)&0xfn);const c=compress(v);let w=MCWELL[c]||'';if((v&mask(104))===P6('ff02::1:ff00:0'))w='solicited-node: used by Neighbor Discovery';return`Scope: ${MCSCOPE[sc]||'scope '+sc}${w?'. '+w:''}`}
+const solicited=v=>P6('ff02::1:ff00:0')|(v&0xffffffn);
+function eui64(mac){const h=String(mac).toLowerCase().trim();if(!/^([0-9a-f]{2}[:-]?){5}[0-9a-f]{2}$/.test(h))throw Error('A MAC is 6 bytes, like 00:1a:2b:3c:4d:5e');const b=h.replace(/[:-]/g,'').match(/../g).map(x=>parseInt(x,16));b[0]^=2;return[b[0],b[1],b[2],0xff,0xfe,b[3],b[4],b[5]].reduce((v,x)=>(v<<8n)|BigInt(x),0n)}
+const LL=0xfe80n<<112n;
+const pow2txt=e=>e<=53?(2n**BigInt(e)).toLocaleString('en-US'):'2^'+e;
+const pow2html=e=>e<=40?(2n**BigInt(e)).toLocaleString('en-US'):`2<sup>${e}</sup>`;
+const rg=()=>{const r=Math.random();return r<.38?0:r<.6?R(256):r<.75?R(4096):R(65536)};
+const HEADS=[[0x2001,0xdb8],[0x2001,0xdb8],[0x2a00,0x1450],[0x2606,0x4700],[0xfd12,0x3456],[0x2001,0xdb8]];
+function rAddr(){const g=[...pick(HEADS),...Array.from({length:6},rg)];if(Math.random()<.75){const s=2+R(4),l=2+R(3);for(let i=s;i<Math.min(8,s+l);i++)g[i]=0}if(g[7]===0&&Math.random()<.5)g[7]=1+R(255);return fromGroups(g)}
+const rMac=()=>[R(64)*4,R(256),R(256),R(256),R(256),R(256)].map(x=>x.toString(16).padStart(2,'0')).join(':');
+const norm=s=>String(s).trim().toLowerCase().replace(/\s+/g,'');
+const tryP=s=>{try{return parse6(s).value}catch{return null}};
+const hexBits=d=>d.toString(2).padStart(4,'0');
+const MAP=[
+ ['ARP','Neighbor Discovery (NDP)','NDP runs over ICMPv6 and uses multicast instead of broadcast.'],
+ ['127.0.0.1','::1','Loopback is one address in IPv6, not a whole /8.'],
+ ['169.254.x.x (APIPA)','fe80::/10 link-local','In IPv4 it means DHCP failed. In IPv6 it is always there and is used every second.'],
+ ['192.168.x.x private range','fd00::/8 unique local','ULA exists, but most networks just use global addresses.'],
+ ['Broadcast 255.255.255.255','Multicast ff02::1','IPv6 has no broadcast at all.'],
+ ['DHCP','SLAAC (or DHCPv6)','The router advertises the prefix and hosts build their own address.'],
+ ['A /24 LAN','A /64 LAN','Every LAN is a /64, no matter how few hosts.'],
+ ['0.0.0.0','::','The unspecified address.'],
+ ['TTL','Hop Limit','Same job, honest name.'],
+ ['DNS A record','DNS AAAA record','"Quad-A" holds a 128-bit address.'],
+ ['IGMP','MLD','Multicast Listener Discovery, also part of ICMPv6.'],
+ ['NAT to hide private addresses','No NAT: global addresses + a firewall','Security comes from the stateful firewall, not from address translation.'],
+ ['Minimum MTU 576','Minimum MTU 1280','Every IPv6 link must carry at least 1280-byte packets.'],
+ ['Routers fragment packets','Only the sender fragments','Routers send "Packet Too Big" back; the sender adjusts (PMTUD).'],
+ ['ICMP (often blocked)','ICMPv6 (must be allowed)','Block ICMPv6 and NDP and PMTUD break.'],
+ ['Header checksum','No IP header checksum','Removed to speed up routers; links and TCP/UDP check errors.'],
+];
+const TNAMES=['Link-local','Unique local (ULA)','Multicast','Global unicast','Documentation','Loopback','Unspecified','IPv4-mapped'];
+const TSAMP={
+ 'Link-local':()=>fromGroups([0xfe80,0,0,0,R(65536),R(65536),R(65536),R(65536)]),
+ 'Unique local (ULA)':()=>fromGroups([0xfd00|R(256),R(65536),R(65536),R(16),0,0,0,1+R(255)]),
+ 'Multicast':()=>pick([P6('ff02::1'),P6('ff02::2'),P6('ff05::1:3'),P6('ff02::fb'),solicited(BigInt(R(0xffffff)))]),
+ 'Global unicast':()=>fromGroups([pick([0x2a00,0x2600,0x2406,0x2804,0x2c0f,0x2a02])+R(16),R(65536),R(65536),R(256),0,0,0,1+R(4096)]),
+ 'Documentation':()=>rAddr()&~mask(32)|P6('2001:db8::'),
+ 'Loopback':()=>1n,
+ 'Unspecified':()=>0n,
+ 'IPv4-mapped':()=>(0xffffn<<32n)|BigInt(pick([0xc0a8010a,0x0a000001,0xc0000201,0x08080808])),
+};
+function invalidAddr(){
+ const v=rAddr(),g=groupsOf(v).map(x=>x.toString(16)),f=full(v).split(':');
+ const k=R(6);
+ if(k===0)return`${g[0]}:${g[1]}::${(1+R(255)).toString(16)}::${(1+R(255)).toString(16)}`;
+ if(k===1){f[2+R(6)]='1'+f[2+R(6)];return f.join(':')}
+ if(k===2){const c=compress(v);const i=c.search(/[0-9a-f]/);return c.slice(0,i)+pick(['g','h','k','o','z'])+c.slice(i+1)}
+ if(k===3)return full(v)+':'+(R(65535)+1).toString(16);
+ if(k===4)return f.slice(0,7).join(':');
+ return`${g[0]}:${g[1]}:::${(1+R(255)).toString(16)}`;
+}
+const Q={
+ expand:{label:'Expand',gen(){const v=rAddr(),c=compress(v),a=full(v);const seen=c.includes('::')?c.split('::').map(x=>x?x.split(':').length:0).reduce((x,y)=>x+y,0):8;return{prompt:`Write <code>${c}</code> in full form`,answer:a,key:a,place:'xxxx:xxxx:xxxx:xxxx:…',check(i){const n=norm(i);if(n===a)return[1];if(tryP(n)===v)return[0,'Same address, but not the full form: every group needs 4 digits and no ::.'];return[0]},explain:c.includes('::')?`You can see ${seen} group${seen===1?'':'s'}, so :: stands for ${8-seen} groups of 0000. Then pad every group to 4 digits.`:'No :: here, so just pad every group to 4 digits.'}}},
+ compress:{label:'Compress',gen(){const v=rAddr(),a=compress(v);return{prompt:`Write <code>${full(v)}</code> in its shortest standard form`,answer:a,key:a,place:'shortest form',check(i){const n=norm(i);if(n===a)return[1];if(tryP(n)===v)return[0,'Right address, but not the standard shortest form.'];return[0]},explain:'Drop leading zeros in every group, then swap the longest run of two or more 0 groups for ::. Only once; if two runs tie, use the first. Lowercase.'}}},
+ type:{label:'Address type',gen(){const n=pick(TNAMES),v=TSAMP[n](),t=classify(v);const ch=shuffle([t.name,...shuffle(TNAMES.filter(x=>x!==t.name)).slice(0,3)]);return{prompt:`What kind of address is <code>${compress(v)}</code>?`,choices:ch,answer:t.name,key:t.name,check:i=>[i===t.name?1:0],explain:`${t.clue} → ${t.name} (${t.pfx}). ${t.note}`}}},
+ prefix:{label:'Find the network',gen(){const p=pick([48,56,64,64,64,60,52,32]);const v=rAddr()|BigInt(1+R(65535))|(BigInt(1+R(65535))<<BigInt(Math.max(0,127-p-16)));const n=v&mask(p),a=compress(n)+'/'+p;return{prompt:`What is the network address of <code>${compress(v)}/${p}</code>?`,answer:a,key:a,place:'network/prefix',check(i){const x=tryP(norm(i));return[x===n?1:0]},explain:`/${p} keeps the first ${p} bits = ${p/4} hex digits${p%16?'':` = ${p/16} groups`}. Zero everything after that, then compress.`}}},
+ count:{label:'Subnet math',gen(){const o=[32,40,44,48,52,56,60,64];const a=pick(o.slice(0,-1)),b=pick(o.filter(x=>x>a)),e=b-a,n=2n**BigInt(e);return{prompt:`How many <b>/${b}</b> networks fit inside one <b>/${a}</b>?`,answer:`${pow2txt(e)} (2^${e})`,key:n.toString(),place:'a number, or 2^n',check(i){const s=norm(i).replace(/,/g,'');const m=s.match(/^2(?:\^|\*\*)(\d+)$/);const x=m?2n**BigInt(m[1]):/^\d+$/.test(s)?BigInt(s):null;return[x===n?1:0]},explain:`${b} − ${a} = ${e} bits of subnet number, so 2^${e}. That's ${e/4} hex digit${e===4?'':'s'}, and each hex digit multiplies by 16.`}}},
+ nibble:{label:'Hex ↔ binary',gen(){const d=R(16),h=d.toString(16),b=hexBits(d);const sum=[8,4,2,1].filter((w,k)=>b[k]==='1');const ex=`Weights 8 4 2 1: ${b} = ${sum.join(' + ')||'0'} = ${d} = hex ${h}.`;return Math.random()<.5?{prompt:`Hex digit <code>${h}</code> in binary (4 bits)?`,answer:b,key:b,place:'four bits',check:i=>[/^[01]{1,4}$/.test(norm(i))&&norm(i).padStart(4,'0')===b?1:0],explain:ex}:{prompt:`Binary <code>${b}</code> as one hex digit?`,answer:h,key:h,place:'one hex digit',check:i=>[norm(i)===h?1:0],explain:ex}}},
+ map:{label:'IPv4 → IPv6',gen(){const p=pick(MAP);const ch=shuffle([p[1],...shuffle(MAP.filter(x=>x!==p)).slice(0,3).map(x=>x[1])]);return{prompt:`IPv4 has <b>${esc(p[0])}</b>. What does IPv6 use?`,choices:ch,answer:p[1],key:p[1],check:i=>[i===p[1]?1:0],explain:p[2]}}},
+ valid:{label:'Valid or not',gen(){const good=Math.random()<.45;const s=good?compress(rAddr()):invalidAddr();let why='Valid: every group is 1 to 4 hex digits, :: appears at most once, and it adds up to 8 groups.';const ok=tryP(s)!==null;if(!ok)try{parse6(s)}catch(e){why='Invalid: '+e.message+'.'}const ans=ok?'Valid':'Invalid';return{prompt:`Is <code>${esc(s)}</code> a valid IPv6 address?`,choices:['Valid','Invalid'],answer:ans,key:ans,check:i=>[i===ans?1:0],explain:why}}},
+ eui64:{label:'EUI-64',gen(){const mac=rMac(),iid=eui64(mac),a=compress(LL|iid),b0=parseInt(mac.slice(0,2),16);return{prompt:`Link-local address built with EUI-64 from MAC <code>${mac}</code>?`,answer:a,key:a,place:'fe80::…',check:i=>[tryP(norm(i))===(LL|iid)?1:0],explain:`Split the MAC in half, insert ff:fe, flip bit 7 of the first byte (${mac.slice(0,2)} → ${(b0^2).toString(16).padStart(2,'0')}), then put fe80:: in front.`}}},
+ solicited:{label:'Solicited-node',gen(){const v=rAddr()|BigInt(1+R(0xffffff)),s=solicited(v),a=compress(s),h=(v&0xffffffn).toString(16).padStart(6,'0');return{prompt:`Solicited-node multicast address for <code>${compress(v)}</code>?`,answer:a,key:a,place:'ff02::1:ff…',check:i=>[tryP(norm(i))===s?1:0],explain:`Take the last 24 bits (last 6 hex digits: ${h}) and append them to ff02::1:ff00:0/104.`}}},
+};
+/*ENDLIB*/
+if(typeof document==='undefined'){globalThis.LIB={parse6,parseAny,compress,full,classify,mask,eui64,solicited,Q,TYPES};}
+else{
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem('v6t.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('v6t.'+k,JSON.stringify(v))}catch{}}};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const copy=t=>{try{navigator.clipboard.writeText(t).catch(()=>{})}catch{}};
+
+function strip(el,v,zones){
+ const hex=full(v).replace(/:/g,'');const zoneOf=b=>zones.find(z=>b<z[0])[1];let h='';
+ for(let g=0;g<8;g++){
+  h+='<div class="grp"><div class="nibs">';
+  for(let k=0;k<4;k++){const n=g*4+k;const bz=[0,1,2,3].map(b=>zoneOf(n*4+b));const same=bz.every(z=>z===bz[0]);
+   const bg=same?`var(--${bz[0]})`:`linear-gradient(90deg,${bz.map((z,i)=>`var(--${z}) ${i*25}% ${(i+1)*25}%`).join(',')})`;
+   const cnt={};bz.forEach(z=>cnt[z]=(cnt[z]||0)+1);const tz=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+   h+=`<span class="nib" style="background:${bg};color:var(--${tz}-t)">${hex[n]}</span>`}
+  h+=`</div><div class="gl">bits ${g*16}–${g*16+15}</div></div>`}
+ el.innerHTML=h;
+}
+const digits=p=>`${p%4?`${Math.floor(p/4)} hex digits + ${p%4} bit${p%4>1?'s':''}`:`${p/4} hex digit${p===4?'':'s'}`}${p%16||!p?'':` (${p/16} group${p===16?'':'s'})`}`;
+
+/* Explorer */
+const EXP=[['Docs example /64','2001:db8:85a3::8a2e:370:7334/64'],['Google DNS','2001:4860:4860::8888'],['Cloudflare DNS','2606:4700:4700::1111'],['Link-local','fe80::21a:2bff:fe3c:4d5e'],['Private (ULA)','fd12:3456:789a:1::25/64'],['All nodes','ff02::1'],['Loopback','::1'],['IPv4 192.168.1.10','192.168.1.10']];
+$('#ex-pre').innerHTML=EXP.map(([n,a])=>`<button class="chip" data-a="${a}">${n}</button>`).join('');
+function renderExplore(fromInput){
+ const raw=$('#ex-in').value;store.set('ex',raw);let r;
+ try{r=parseAny(raw)}catch(e){$('#ex-err').textContent=e.message;$('#ex-in').setAttribute('aria-invalid','true');return}
+ $('#ex-err').textContent='';$('#ex-in').removeAttribute('aria-invalid');
+ if(fromInput)$('#ex-p').value=r.prefix??(r.v4?128:64);
+ const p=+$('#ex-p').value;$('#ex-pv').textContent='/'+p;
+ const v=r.value,m=mask(p),net=v&m,last=net|(MAX^m),t=classify(v),c=compress(v);
+ strip($('#strip'),v,[[p,'zp'],[129,'zh']]);
+ $('#ex-leg').innerHTML=`<span><i class="sw zp"></i>Network prefix: ${p} bits = ${digits(p)}</span><span><i class="sw zh"></i>Interface ID / host: ${128-p} bits</span>`;
+ const F=[];const f=(k,val,note,cp)=>F.push(`<div class="fact"><dt>${k}${cp?`<button class="cp" data-copy="${esc(cp)}">Copy</button>`:''}</dt><dd>${val}${note?`<small>${note}</small>`:''}</dd></div>`);
+ f('Shortest form (RFC 5952)',esc(c),'',c);
+ f('Full form',full(v),'',full(v));
+ f('Type',esc(t.name),`${t.note}${t.v4&&t.v4!=='—'?` IPv4 cousin: ${t.v4}.`:''}${t.name==='Multicast'?' '+mcInfo(v)+'.':''}`);
+ if(r.v4)f('From IPv4 '+esc(r.v4),'::ffff:'+esc(r.v4),'There is no automatic IPv6 version of an IPv4 address. This "mapped" form is how dual-stack software stores one. In hex: ::ffff:'+groupsOf(v).slice(6).map(x=>x.toString(16)).join(':'));
+ f('Network',`${compress(net)}/${p}`,p===64?'One LAN.':'');
+ f('First → last address',`${compress(net)}<br>${compress(last)}`);
+ f('Addresses in this prefix',pow2html(128-p),p<=64?`= ${pow2html(64-p)} LAN${p===64?'':'s'} of /64`:'Smaller than one LAN (/64)');
+ if(t.name!=='Multicast')f('Interface ID (last 64 bits)','::'+groupsOf(v).slice(4).map(x=>x.toString(16)).join(':'),t.name==='Link-local'&&(v&0xffff000000n)===0xfffe000000n?'Contains ff:fe, so it was made from a MAC (EUI-64). Try the SLAAC lab.':'');
+ if(t.name!=='Multicast'&&v>1n)f('Solicited-node multicast',compress(solicited(v)),'Neighbors ask this group when they need this host\'s MAC.');
+ const rev=full(v).replace(/:/g,'').split('').reverse().join('.')+'.ip6.arpa';
+ f('Reverse DNS name',`<span style="font-size:13px">${rev}</span>`,'',rev);
+ $('#ex-facts').innerHTML=F.join('');
+ const bits=v.toString(2).padStart(128,'0');
+ $('#ex-bin').innerHTML=Array.from({length:8},(_,g)=>bits.slice(g*16,g*16+16).replace(/(.{4})(?!$)/g,'$1 ')).map((s,g)=>{let out='',bi=g*16;for(const ch of s){if(ch===' '){out+=' ';continue}out+=bi<p?`<b>${ch}</b>`:ch;bi++}return out}).join(' : ');
+}
+$('#ex-in').value=store.get('ex','2001:db8:85a3::8a2e:370:7334/64');
+$('#ex-in').addEventListener('input',()=>renderExplore(true));
+$('#ex-p').addEventListener('input',()=>renderExplore(false));
+$('#ex-pre').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){$('#ex-in').value=b.dataset.a;renderExplore(true)}});
+$('#ex-rnd').addEventListener('click',()=>{$('#ex-in').value=compress(rAddr()|BigInt(1+R(9999)))+'/64';renderExplore(true)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){copy(b.dataset.copy);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)}});
+renderExplore(true);
+
+/* Learn */
+const MT=[['Size','32 bits','128 bits','4× longer; 2<sup>96</sup> times more addresses'],['Written as','4 decimals, 0–255','8 hex groups, 0–ffff','1 hex digit = 4 bits'],['Example','192.168.1.10','2001:db8:1:1::10',''],['Loopback','127.0.0.1','::1',''],['No address yet','0.0.0.0','::',''],['Private','10/8, 172.16/12, 192.168/16','fd00::/8 (ULA)','Rarely needed: global addresses are plentiful'],['Self-assigned','169.254.x.x = DHCP failed','fe80::/10 link-local','Always present, and normal'],['One LAN','usually /24 (254 hosts)','always /64','Never smaller: SLAAC needs 64 host bits'],['Getting an address','DHCP','SLAAC, DHCPv6 optional','Several addresses per interface is normal'],['Finding a MAC','ARP, broadcast','NDP over ICMPv6, multicast',''],['Broadcast','255.255.255.255','none: multicast ff02::1',''],['Default gateway','router LAN IP via DHCP','router\'s fe80:: address via RA','Gateway is link-local'],['NAT','everywhere','not used','The firewall protects you, not NAT'],['ICMP','often blocked','ICMPv6 must be allowed','Blocking it breaks NDP and PMTU'],['DNS record','A','AAAA',''],['In a URL','http://192.0.2.1:8080','http://[2001:db8::1]:8080','Square brackets around the address'],['Interface zone','—','fe80::1%12','%12 = interface number on Windows']];
+$('#map-t').innerHTML=MT.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${['Idea','IPv4','IPv6','Remember'][i]}">${i===1||i===2?`<code>${c}</code>`:c}</td>`).join('')}</tr>`).join('');
+const RUL=[[32,'ISP or big organisation'],[48,'A business site'],[56,'A typical home connection'],[64,'One LAN or VLAN, always'],[128,'One single address']];
+$('#ruler').innerHTML=RUL.map(([p,d])=>`<div class="rrow"><b>/${p}</b><div class="rtrack"><i style="width:${p/128*100}%"></i></div><small>${d}${p<64?` · ${pow2txt(64-p)} LANs`:''}</small></div>`).join('');
+
+/* Drill */
+let stats=store.get('stats',{streak:0,best:0,c:{}});
+const drill={cat:store.get('cat','mix'),q:null,done:false};
+const CATS=[['mix','Mix'],...Object.entries(Q).map(([k,o])=>[k,o.label])];
+function renderCats(){$('#dr-cats').innerHTML=CATS.map(([k,l])=>`<button class="chip" data-c="${k}" aria-pressed="${drill.cat===k}">${l}</button>`).join('')}
+function qBody(q,id){return`<div class="qp">${q.prompt}</div>`+(q.choices?`<div class="choices">${q.choices.map(c=>`<button class="btn choice" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:`<div class="inrow"><input id="${id}" class="addr" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(q.place||'')}" aria-label="Your answer"><button class="btn" data-go>Check</button></div>`)}
+function renderStats(){$('#dr-stats').innerHTML=Object.entries(Q).map(([k,o])=>{const s=stats.c[k]||{a:0,c:0};const pc=s.a?Math.round(s.c/s.a*100):0;return`<div class="bar"><span>${o.label}</span><div class="tr"><i style="width:${pc}%"></i></div><span>${s.a?pc+'% of '+s.a:'—'}</span></div>`}).join('')}
+function nextDrill(){const ks=drill.cat==='mix'?Object.keys(Q):[drill.cat];const k=pick(ks);drill.q={cat:k,...Q[k].gen()};drill.done=false;renderDrill()}
+function renderDrill(){const q=drill.q;$('#dr-card').innerHTML=`<div class="qhead"><span>${Q[q.cat].label}</span><span>Streak <b>${stats.streak}</b> · best ${stats.best}</span></div>${qBody(q,'dr-in')}<div class="fb" id="dr-fb" aria-live="polite"></div>`;const i=$('#dr-in');if(i&&location.hash==='#drill')i.focus()}
+function drillAnswer(val){
+ if(drill.done){nextDrill();return}if(!String(val).trim())return;
+ const q=drill.q,[ok,msg]=q.check(val);drill.done=true;
+ const s=stats.c[q.cat]||(stats.c[q.cat]={a:0,c:0});s.a++;if(ok)s.c++;stats.streak=ok?stats.streak+1:0;stats.best=Math.max(stats.best,stats.streak);store.set('stats',stats);
+ const card=$('#dr-card');card.querySelectorAll('.choice').forEach(b=>{b.disabled=true;if(b.dataset.v===q.answer)b.classList.add('right');else if(b.dataset.v===val)b.classList.add('wrong')});
+ const inp=$('#dr-in');if(inp)inp.readOnly=true;const go=card.querySelector('[data-go]');if(go)go.remove();
+ card.querySelector('.qhead').innerHTML=`<span>${Q[q.cat].label}</span><span>Streak <b>${stats.streak}</b> · best ${stats.best}</span>`;
+ $('#dr-fb').innerHTML=`<p class="verdict ${ok?'ok':'bad'}">${ok?'Correct':'Not quite'}</p>${msg?`<p>${msg}</p>`:''}${ok&&q.choices?'':`<p>Answer: <code>${esc(q.answer)}</code></p>`}<p>${q.explain}</p><button class="btn" id="dr-next" style="margin-top:10px">Next question</button>`;
+ $('#dr-next').focus();renderStats();
+}
+$('#dr-cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;drill.cat=b.dataset.c;store.set('cat',drill.cat);renderCats();nextDrill()});
+$('#dr-card').addEventListener('click',e=>{if(e.target.id==='dr-next')return nextDrill();const c=e.target.closest('.choice');if(c&&!drill.done)return drillAnswer(c.dataset.v);if(e.target.closest('[data-go]'))drillAnswer($('#dr-in').value)});
+$('#dr-card').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='dr-in'){e.preventDefault();drillAnswer(e.target.value)}});
+$('#dr-reset').addEventListener('click',()=>{stats={streak:0,best:0,c:{}};store.set('stats',stats);renderStats();nextDrill()});
+renderCats();renderStats();
+
+/* Subnets */
+const SNP=[['ISP gave you a /48','2001:db8:abcd::/48'],['Home /56','2001:db8:abcd:1200::/56'],['Big org /32','2001:db8::/32'],['Private ULA /48','fd12:3456:789a::/48']];
+$('#sn-pre').innerHTML=SNP.map(([n,a])=>`<button class="chip" data-a="${a}">${n}</button>`).join('');
+$('#sn-in').value=store.get('sn','2001:db8:abcd::/48');
+function renderSubnets(fromInput){
+ const raw=$('#sn-in').value;store.set('sn',raw);let r;
+ try{r=parse6(raw);if(r.prefix==null)throw Error('Add a prefix length, like /48');if(r.prefix>=128)throw Error('A /128 cannot be split')}catch(e){$('#sn-err').textContent=e.message;$('#sn-in').setAttribute('aria-invalid','true');return}
+ $('#sn-err').textContent='';$('#sn-in').removeAttribute('aria-invalid');
+ const p0=r.prefix,base=r.value&mask(p0),sl=$('#sn-len');sl.min=p0+1;sl.max=Math.min(128,p0+32);
+ if(fromInput)sl.value=Math.min(+sl.max,Math.max(p0+1,64));
+ const p1=+sl.value,e=p1-p0,n=2n**BigInt(e);$('#sn-lv').textContent='/'+p1;
+ const nIn=$('#sn-n');nIn.max=(n-1n).toString();let k=0n;try{k=BigInt(nIn.value||0)}catch{}if(k<0n)k=0n;if(k>n-1n)k=n-1n;
+ const sub=i=>base|(i<<BigInt(128-p1));
+ $('#sn-kpi').innerHTML=`<div><div class="big">${pow2html(e)}</div><span>subnets of /${p1} (${e} subnet bits${e%4?'':` = ${e/4} hex digit${e===4?'':'s'}`})</span></div><div><div class="big">${pow2html(128-p1)}</div><span>addresses in each subnet</span></div>`;
+ strip($('#sn-strip'),sub(k),[[p0,'zp'],[p1,'zs'],[129,'zh']]);
+ const aligned=p0%4===0&&p1%4===0;
+ $('#sn-tip').innerHTML=aligned?`Subnet #${k.toLocaleString('en-US')} is <code>${compress(sub(k))}/${p1}</code>. The black digits are the subnet number written in hex: ${k.toString(16)}. Count 0, 1 … 9, a … f, 10, 11 …`:`<b>Not on a hex-digit boundary.</b> With /${p0} → /${p1} the subnet bits share a hex digit with other bits, so subnet numbers are hard to read. Prefer /48, /52, /56, /60, /64.`;
+ const rows=[];const N=n<8n?n:6n;for(let i=0n;i<N;i++)rows.push(i);if(n>=8n){rows.push(null);if(k>5n&&k<n-1n)rows.push(k,null);rows.push(n-1n)}
+ $('#sn-tb').innerHTML=rows.map(i=>i===null?'<tr><td class="n">⋮</td><td></td><td class="hs"></td><td></td></tr>':`<tr${i===k?' style="background:var(--con2);font-weight:600"':''}><td class="n">${i.toLocaleString('en-US')}</td><td><code>${compress(sub(i))}/${p1}</code></td><td class="hs"><code>${compress(sub(i))}</code></td><td><code>${compress(sub(i)|(MAX^mask(p1)))}</code></td></tr>`).join('');
+}
+$('#sn-in').addEventListener('input',()=>renderSubnets(true));
+$('#sn-len').addEventListener('input',()=>renderSubnets(false));
+$('#sn-n').addEventListener('input',()=>renderSubnets(false));
+$('#sn-pre').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){$('#sn-in').value=b.dataset.a;renderSubnets(true)}});
+renderSubnets(true);
+
+/* SLAAC */
+$('#sl-mac').value=store.get('mac','00:1a:2b:3c:4d:5e');$('#sl-pfx').value=store.get('pfx','2001:db8:1:1::/64');
+const B=(x,c='')=>`<span class="byte ${c}">${x}</span>`;
+function renderSlaac(){
+ const mac=$('#sl-mac').value.trim().toLowerCase(),praw=$('#sl-pfx').value;store.set('mac',mac);store.set('pfx',praw);let iid,pf;
+ try{iid=eui64(mac);pf=parse6(praw)}catch(e){$('#sl-err').textContent=e.message;return}
+ const warn=pf.prefix!=null&&pf.prefix!==64?`SLAAC only works with a /64. A /${pf.prefix} would not be used for autoconfiguration.`:'';$('#sl-err').textContent=warn;
+ const by=mac.replace(/[:-]/g,'').match(/../g),b0=parseInt(by[0],16),f0=(b0^2).toString(16).padStart(2,'0');
+ const bits=b0.toString(2).padStart(8,'0'),fbits=(b0^2).toString(2).padStart(8,'0');
+ const bitRow=s=>s.split('').map((c,i)=>B(c,i===6?'hl':'')).join('');
+ const g=groupsOf(iid).slice(4).map(x=>x.toString(16)).join(':');
+ const net=pf.value&mask(64),glob=net|iid,ll=LL|iid;
+ const rnd=fromGroups([0,0,0,0,R(65536),R(65536),R(65536),R(65536)]);
+ $('#sl-steps').innerHTML=[
+  `<h3>Start with the 48-bit MAC</h3><div class="bytes">${by.map(x=>B(x)).join('')}</div><p>Burned into the network card. 6 bytes; the first 3 identify the manufacturer.</p>`,
+  `<h3>Split it in half and insert ff:fe</h3><div class="bytes">${by.slice(0,3).map(x=>B(x)).join('')}${B('ff','hl')}${B('fe','hl')}${by.slice(3).map(x=>B(x)).join('')}</div><p>48 bits + 16 bits = the 64 bits an interface ID needs.</p>`,
+  `<h3>Flip bit 7 of the first byte</h3><div class="bytes">${bitRow(bits)}<span class="byte gap">→</span>${bitRow(fbits)}</div><p>The universal/local bit: <code>${by[0]}</code> becomes <code>${f0}</code>. That's why a MAC starting 00 gives an address starting 2.</p>`,
+  `<h3>That's the interface ID</h3><div class="result">::${g}</div><p>The last 64 bits of every address this host builds.</p>`,
+  `<h3>Put prefixes in front</h3><div class="scroll"><table><tbody><tr><td>Link-local</td><td class="result">${compress(ll)}</td></tr><tr><td>Global (from the router)</td><td class="result">${compress(glob)}</td></tr><tr><td>Solicited-node group</td><td class="result">${compress(solicited(glob))}</td></tr></tbody></table></div><p>The host makes the link-local first, then adds the global once it hears a Router Advertisement. It also joins the solicited-node group so neighbors can find it.</p>`,
+  `<h3>What your PC really does today</h3><p>EUI-64 leaks the MAC, so it can track a device across networks. Windows, macOS, iOS and Android use random interface IDs instead (RFC 7217 stable + RFC 4941 temporary). Same prefix, random last 64 bits:</p><div class="result">${compress(net|rnd)}</div><p>In <code>ipconfig</code> that shows up as "Temporary IPv6 Address".</p>`
+ ].map(s=>`<li><div>${s}</div></li>`).join('');
+}
+$('#sl-mac').addEventListener('input',renderSlaac);$('#sl-pfx').addEventListener('input',renderSlaac);
+$('#sl-rnd').addEventListener('click',()=>{$('#sl-mac').value=rMac();renderSlaac()});
+renderSlaac();
+
+/* NDP */
+const AMAC='00:1a:2b:3c:4d:5e',PFX=P6('2001:db8:1:1::'),AIID=eui64(AMAC),ALL=LL|AIID,AG=PFX|AIID,BG=PFX|0xbn,c=compress;
+const ST=[
+ {t:'Host A creates a link-local address',from:'A',to:[],k:'self',type:'No packet yet',body:`A builds <code>${c(ALL)}</code> from its MAC. It is <i>tentative</i> until it's checked for duplicates.`,v4:'IPv4 would wait for DHCP and fall back to 169.254.x.x if nothing answered.',add:{A:c(ALL)+' (tentative)'}},
+ {t:'Duplicate check (DAD)',from:'A',to:['R','B'],k:'mc',drop:1,type:'Neighbor Solicitation (ICMPv6 135)',src:'::',dst:c(solicited(ALL)),body:'"Is anyone already using this address?" Sent from :: because A has no confirmed address yet. Nobody answers within about a second, so the address is A\'s.',v4:'Gratuitous ARP.',add:{A:c(ALL)}},
+ {t:'Ask for routers',from:'A',to:['R'],k:'mc',type:'Router Solicitation (ICMPv6 133)',src:c(ALL),dst:'ff02::2 (all routers)',body:'"Any routers here? Tell me the prefix." Only routers listen to ff02::2.',v4:'A bit like DHCP Discover, but it asks only for network settings.'},
+ {t:'Router advertises',from:'R',to:['A','B'],k:'mc',type:'Router Advertisement (ICMPv6 134)',src:'fe80::1',dst:'ff02::1 (all nodes)',body:'Prefix <code>2001:db8:1:1::/64</code>, A-flag on (build your own address), router lifetime 1800 s. The default gateway is the router\'s <b>link-local</b> address, fe80::1. Routers also repeat this every few minutes.',v4:'DHCP Offer and default gateway, with no DHCP server.',add:{A:'gateway fe80::1'}},
+ {t:'Build a global address',from:'A',to:['R','B'],k:'mc',drop:1,type:'Neighbor Solicitation (DAD)',src:'::',dst:c(solicited(AG)),body:`Prefix + interface ID = <code>${c(AG)}</code>. DAD runs again. Same last 24 bits, so same solicited-node group as before.`,v4:'No equivalent. IPv4 hosts never choose their own public address.',add:{A:c(AG)}},
+ {t:'Look up B\'s MAC',from:'A',to:['B'],k:'mc',type:'Neighbor Solicitation (ICMPv6 135)',src:c(AG),dst:c(solicited(BG)),body:'To ping B, A needs B\'s MAC. It asks B\'s solicited-node group. Only B\'s network card listens to that group, so other hosts aren\'t interrupted.',v4:'ARP request, except ARP is broadcast to every host.'},
+ {t:'B answers with its MAC',from:'B',to:['A'],k:'uc',type:'Neighbor Advertisement (ICMPv6 136)',src:c(BG),dst:c(AG),body:'"That\'s me: 00:aa:bb:cc:dd:0b." A stores it in its neighbor cache (<code>netsh interface ipv6 show neighbors</code>).',v4:'ARP reply (arp -a).'},
+ {t:'Ping',from:'A',to:['B'],k:'uc',type:'Echo Request (ICMPv6 128)',src:c(AG),dst:c(BG),body:'<code>ping -6 2001:db8:1:1::b</code>',v4:'ICMP echo, same idea.'},
+ {t:'Reply',from:'B',to:['A'],k:'uc',type:'Echo Reply (ICMPv6 129)',src:c(BG),dst:c(AG),body:'B already learned A\'s MAC from the solicitation, so no extra lookup is needed.',v4:'Same as IPv4.'},
+ {t:'Reach the internet',from:'A',to:['R'],k:'uc',type:'Echo Request to the internet',src:c(AG),dst:'2606:4700:4700::1111',body:'Not in A\'s /64, so it goes to the gateway, fe80::1, and the router forwards it. No NAT: the source stays A\'s real global address. The router\'s firewall is what protects A.',v4:'Same gateway logic, but IPv4 would NAT to the router\'s public IP.'},
+];
+const NODES={R:'Router',S:'Switch',A:'Host A',B:'Host B'};
+const BASE={R:['fe80::1','2001:db8:1:1::1'],B:['fe80::b','2001:db8:1:1::b'],A:[]};
+const ndp={i:-1,t:1,raf:0};
+function ndpDraw(){
+ const s=$('#ndp-svg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const P={R:[W/2,40],S:[W/2,H/2],A:[Math.max(64,W*.17),H-40],B:[Math.min(W-64,W*.83),H-40]};
+ const st=ST[ndp.i],bw=Math.min(116,W*.27),bh=44;let h='';
+ for(const k of['R','A','B'])h+=`<line class="wire" x1="${P[k][0]}" y1="${P[k][1]}" x2="${P.S[0]}" y2="${P.S[1]}"/>`;
+ for(const k in P){const[x,y]=P[k];const act=st&&st.from===k,tgt=st&&ndp.t>=1&&!st.drop&&st.to.includes(k);h+=`<g class="node${act?' act':''}${tgt?' tgt':''}"><rect x="${x-bw/2}" y="${y-bh/2}" width="${bw}" height="${bh}" rx="4"/><text x="${x}" y="${y+5}" text-anchor="middle">${NODES[k]}</text></g>`}
+ if(st&&ndp.t<1){const t=ndp.t,[fx,fy]=P[st.from];
+  if(st.k==='self')h+=`<circle class="ring" cx="${fx}" cy="${fy}" r="${30+t*50}" opacity="${1-t}"/>`;
+  else{const pts=t<.5?[[fx+(P.S[0]-fx)*t*2,fy+(P.S[1]-fy)*t*2]]:st.to.map(k=>[P.S[0]+(P[k][0]-P.S[0])*(t-.5)*2,P.S[1]+(P[k][1]-P.S[1])*(t-.5)*2]);for(const[x,y]of pts)h+=`<circle class="pk ${st.k}" cx="${x}" cy="${y}" r="9"/>`}}
+ s.innerHTML=h;
+}
+const ndpRO=new ResizeObserver(ndpDraw);ndpRO.observe($('#ndp-svg'));
+function ndpPanel(){
+ const st=ST[ndp.i];
+ $('#nd-list').innerHTML=ST.map((x,i)=>`<li><button data-i="${i}"${i===ndp.i?' aria-current="step"':''} class="${i<ndp.i?'seen':''}"><i>${i+1}</i>${x.t}</button></li>`).join('');
+ $('#nd-detail').innerHTML=st?`<div class="pkt"><div class="pt">${ndp.i+1}. ${st.type}</div>${st.src?`<dl class="kv"><dt>Source</dt><dd>${st.src}</dd><dt>Destination</dt><dd>${st.dst}</dd><dt>Goes to</dt><dd style="font-family:inherit">${st.k==='mc'?'Multicast':'Unicast'} → ${st.to.map(k=>NODES[k]).join(', ')}${st.drop?' (nobody replies)':''}</dd></dl>`:''}<p>${st.body}</p><p class="v4"><b>IPv4 brain:</b> ${st.v4}</p></div>`:`<div class="pkt"><div class="pt">Host A was just plugged in</div><p>It has a MAC address (${AMAC}) and nothing else. Press <b>Next packet</b>.</p></div>`;
+ const A=[];for(let i=0;i<=ndp.i;i++){const a=ST[i].add?.A;if(a){if(a.startsWith(c(ALL)))A.splice(0,A.length,...A.filter(x=>!x.startsWith('fe80')));A.push(a)}}
+ const addr={...BASE,A};$('#nd-addr').innerHTML=['R','A','B'].map(k=>`<tr><td>${NODES[k]}</td><td>${addr[k].length?addr[k].map(x=>`<code>${x}</code>`).join('<br>'):'<span style="color:var(--mut)">none yet</span>'}</td></tr>`).join('');
+ $('#nd-prev').disabled=ndp.i<0;$('#nd-next').disabled=ndp.i>=ST.length-1;
+}
+function ndpGo(i){ndp.i=Math.max(-1,Math.min(ST.length-1,i));cancelAnimationFrame(ndp.raf);ndpPanel();if(ndp.i<0||reduced){ndp.t=1;ndpDraw();return}
+ const t0=performance.now(),D=1700;const f=now=>{ndp.t=Math.min(1,(now-t0)/D);ndpDraw();if(ndp.t<1)ndp.raf=requestAnimationFrame(f)};ndp.raf=requestAnimationFrame(f)}
+$('#nd-next').addEventListener('click',()=>ndpGo(ndp.i+1));$('#nd-prev').addEventListener('click',()=>ndpGo(ndp.i-1));
+$('#nd-again').addEventListener('click',()=>ndpGo(Math.max(0,ndp.i)));$('#nd-reset').addEventListener('click',()=>ndpGo(-1));
+$('#nd-list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)ndpGo(+b.dataset.i)});
+ndpPanel();
+
+/* Test */
+const MIX={expand:2,compress:2,type:2,prefix:2,count:2,nibble:1,map:3,valid:2,eui64:2,solicited:2};
+let ex=null,timer=0;
+const fmtT=ms=>{const s=Math.floor(ms/1000);return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+function tsIntro(){const best=store.get('best',null);$('#ts').innerHTML=`<h2>Test yourself</h2><p class="lede">20 mixed questions, no feedback until the end. 80% passes. Takes about 10 minutes.</p><div class="kpis" style="margin-bottom:24px"><div><div class="big">20</div><span>questions across 10 skills</span></div><div><div class="big">${best?best.pc+'%':'—'}</div><span>${best?'your best, '+best.d:'no attempts yet'}</span></div></div><button class="btn" id="ts-go">Start the test</button>`}
+function tsStart(){const qs=[];for(const[k,n]of Object.entries(MIX))for(let i=0;i<n;i++)qs.push({cat:k,...Q[k].gen()});ex={qs:shuffle(qs),i:0,ans:[],t0:Date.now()};clearInterval(timer);timer=setInterval(()=>{const e=$('#ts-time');if(e&&ex)e.textContent=fmtT(Date.now()-ex.t0)},1000);tsQ()}
+function tsQ(){const q=ex.qs[ex.i],n=ex.qs.length;$('#ts').innerHTML=`<div class="qhead" style="font-size:16px"><span>Question <b>${ex.i+1}</b> of ${n} · ${Q[q.cat].label}</span><span>Time <b id="ts-time">${fmtT(Date.now()-ex.t0)}</b></span></div><div class="prog"><i style="width:${ex.i/n*100}%"></i></div><div class="card">${qBody(q,'ts-in')}<div class="ctl" style="margin-bottom:0"><button class="btn ghost small" id="ts-skip">Skip</button><button class="btn ghost small" id="ts-quit">Quit test</button></div></div>`;const i=$('#ts-in');if(i)i.focus()}
+function tsAnswer(v){ex.ans[ex.i]=v;ex.i++;if(ex.i>=ex.qs.length)tsDone();else tsQ()}
+function tsDone(){clearInterval(timer);const res=ex.qs.map((q,i)=>({q,a:ex.ans[i]||'',ok:ex.ans[i]?q.check(ex.ans[i])[0]:0}));const sc=res.filter(r=>r.ok).length,pc=Math.round(sc/res.length*100),T=fmtT(Date.now()-ex.t0);
+ const best=store.get('best',null);if(!best||pc>best.pc)store.set('best',{pc,d:new Date().toLocaleDateString()});
+ for(const r of res){const s=stats.c[r.q.cat]||(stats.c[r.q.cat]={a:0,c:0});s.a++;if(r.ok)s.c++}store.set('stats',stats);renderStats();
+ const by={};for(const r of res){const b=by[r.q.cat]||(by[r.q.cat]={a:0,c:0});b.a++;if(r.ok)b.c++}
+ const weak=Object.entries(by).filter(([k,b])=>b.c<b.a).map(([k])=>Q[k].label);
+ $('#ts').innerHTML=`<h2>${pc>=80?'Passed':'Not yet'}: ${sc} of ${res.length}</h2><p class="lede">${weak.length?'Drill these next: '+weak.join(', ')+'.':'Perfect score.'}</p><div class="kpis"><div><div class="big ${pc>=80?'ok':'bad'}">${pc}%</div><span>score, 80% to pass</span></div><div><div class="big">${T}</div><span>time taken</span></div></div><h3 style="margin-top:28px">By skill</h3><div class="bars" style="max-width:640px">${Object.entries(by).map(([k,b])=>`<div class="bar"><span>${Q[k].label}</span><div class="tr"><i style="width:${b.c/b.a*100}%"></i></div><span>${b.c}/${b.a}</span></div>`).join('')}</div><div class="ctl"><button class="btn" id="ts-go">Take another test</button>${weak.length?`<a class="btn ghost" href="#drill" style="display:inline-flex;align-items:center;text-decoration:none">Go to drills</a>`:''}</div><h3 style="margin-top:28px">Review</h3><ol class="review">${res.map((r,i)=>`<li><div class="qp">${i+1}. ${r.q.prompt}</div><p class="${r.ok?'ok':'bad'}"><b>${r.ok?'Correct':'Wrong'}</b> · your answer: <code>${r.a?esc(r.a):'skipped'}</code></p>${r.ok?'':`<p>Answer: <code>${esc(r.q.answer)}</code></p>`}<p style="color:var(--mut)">${r.q.explain}</p></li>`).join('')}</ol>`;ex=null}
+$('#ts').addEventListener('click',e=>{const id=e.target.id;if(id==='ts-go')return tsStart();if(id==='ts-quit'){clearInterval(timer);ex=null;return tsIntro()}if(!ex)return;if(id==='ts-skip')return tsAnswer('');const c=e.target.closest('.choice');if(c)return tsAnswer(c.dataset.v);if(e.target.closest('[data-go]')){const v=$('#ts-in').value;if(v.trim())tsAnswer(v)}});
+$('#ts').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ts-in'&&ex){e.preventDefault();if(e.target.value.trim())tsAnswer(e.target.value)}});
+tsIntro();
+
+/* Routing */
+const VIEWS=['explore','learn','drill','subnets','slaac','ndp','test'];
+function route(){const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'explore';for(const id of VIEWS){$('#'+id).classList.toggle('on',id===v);const a=document.querySelector(`nav a[href="#${id}"]`);if(id===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}if(v==='ndp')ndpDraw();if(v==='drill'){if(!drill.q)nextDrill();else{const i=$('#dr-in');if(i&&!drill.done)i.focus()}}}
+addEventListener('hashchange',route);route();
+}
+}
+</script>
+</body>
+</html>
